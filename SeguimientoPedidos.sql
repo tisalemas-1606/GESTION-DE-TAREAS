@@ -162,7 +162,3 @@ EXEC SeleccionarClientes;
 EXEC SeleccionarProductos;
 EXEC SeleccionarPedidos;
 
--- Para probar eliminacion, quite los comentarios y ejecute:
--- EXEC EliminarPedido 1;
--- EXEC EliminarCliente 2; -- Solo si no tiene pedidos asociados.
--- EXEC EliminarProducto 3; -- Solo si no esta asociado a un detalle.
