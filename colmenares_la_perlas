@@ -1,0 +1,159 @@
+
+==========================================
+1. CREAR BASE DE DATOS
+==========================================
+  
+IF DB_ID('GestionApicola') IS NULL
+    CREATE DATABASE GestionApicola;
+GO
+
+USE GestionApicola;
+GO
+
+ ==========================================
+ 2. TABLA DE ROLES
+ ==========================================
+CREATE TABLE Roles (
+    IdRol INT IDENTITY(1,1) PRIMARY KEY,
+    NombreRol VARCHAR(30) NOT NULL UNIQUE
+);
+GO
+
+ ==========================================
+ 3. TABLA DE USUARIOS
+ ==========================================
+CREATE TABLE Usuarios (
+    IdUsuario INT IDENTITY(1,1) PRIMARY KEY,
+    NombreCompleto VARCHAR(100) NOT NULL,
+    NombreUsuario VARCHAR(50) NOT NULL UNIQUE,
+    ClaveHash VARCHAR(255) NOT NULL,
+    IdRol INT NOT NULL,
+    Activo BIT NOT NULL DEFAULT 1,
+
+    CONSTRAINT FK_Usuarios_Roles
+    FOREIGN KEY (IdRol) REFERENCES Roles(IdRol)
+);
+GO
+
+ ==========================================
+ 4. TABLA DE PERMISOS
+ ==========================================
+CREATE TABLE Permisos (
+    IdPermiso INT IDENTITY(1,1) PRIMARY KEY,
+    Modulo VARCHAR(50) NOT NULL UNIQUE
+);
+GO
+
+ ==========================================
+ 5. RELACION ROLES Y PERMISOS
+ ==========================================
+CREATE TABLE RolPermisos (
+    IdRol INT NOT NULL,
+    IdPermiso INT NOT NULL,
+
+    PRIMARY KEY (IdRol, IdPermiso),
+
+    FOREIGN KEY (IdRol) REFERENCES Roles(IdRol),
+    FOREIGN KEY (IdPermiso) REFERENCES Permisos(IdPermiso)
+);
+GO
+
+ ==========================================
+ 6. REGISTRO DE ACCESOS DENEGADOS
+ ==========================================
+CREATE TABLE LogAccesos (
+    IdLog INT IDENTITY(1,1) PRIMARY KEY,
+    IdUsuario INT NULL,
+    Modulo VARCHAR(50) NOT NULL,
+    FechaHora DATETIME2 NOT NULL DEFAULT SYSDATETIME(),
+    Descripcion VARCHAR(250) NOT NULL,
+
+    FOREIGN KEY (IdUsuario) REFERENCES Usuarios(IdUsuario)
+);
+GO
+
+ ==========================================
+ 7. INSERTAR ROLES
+ ==========================================
+INSERT INTO Roles (NombreRol)
+VALUES ('Admin'), ('Operador'), ('Consulta');
+GO
+
+ ==========================================
+ 8. INSERTAR MODULOS
+ ==========================================
+INSERT INTO Permisos (Modulo)
+VALUES
+('Usuarios'),
+('Colmenas'),
+('Produccion'),
+('Inventario'),
+('Despachos'),
+('Reportes');
+GO
+
+ ==========================================
+ 9. ASIGNAR PERMISOS AL ADMIN
+ ==========================================
+INSERT INTO RolPermisos (IdRol, IdPermiso)
+SELECT 1, IdPermiso FROM Permisos;
+GO
+
+ ==========================================
+ 10. PERMISOS DEL OPERADOR
+  ==========================================
+INSERT INTO RolPermisos (IdRol, IdPermiso)
+SELECT 2, IdPermiso
+FROM Permisos
+WHERE Modulo IN
+('Colmenas','Produccion','Inventario','Despachos');
+GO
+
+ ==========================================
+ 11. PERMISOS DEL USUARIO DE CONSULTA
+ ==========================================
+INSERT INTO RolPermisos (IdRol, IdPermiso)
+SELECT 3, IdPermiso
+FROM Permisos
+WHERE Modulo IN ('Inventario','Reportes');
+GO
+
+ ==========================================
+ 12. CREAR TRES USUARIOS DE PRUEBA
+ ==========================================
+ Los valores son hashes de ejemplo.
+ En la aplicación se deben generar con PBKDF2.
+
+INSERT INTO Usuarios
+(NombreCompleto, NombreUsuario, ClaveHash, IdRol)
+VALUES
+('Administrador General', 'admin',
+'CAMBIAR_HASH_ADMIN', 1),
+
+('Operador de Produccion', 'operador',
+'CAMBIAR_HASH_OPERADOR', 2),
+
+('Usuario de Consulta', 'consulta',
+'CAMBIAR_HASH_CONSULTA', 3);
+GO
+
+ ==========================================
+ 13. VERIFICAR LOS RESULTADOS
+ ==========================================
+SELECT
+    U.IdUsuario,
+    U.NombreCompleto,
+    U.NombreUsuario,
+    R.NombreRol
+FROM Usuarios U
+INNER JOIN Roles R ON U.IdRol = R.IdRol;
+GO
+
+SELECT
+    R.NombreRol,
+    P.Modulo
+FROM RolPermisos RP
+INNER JOIN Roles R ON RP.IdRol = R.IdRol
+INNER JOIN Permisos P ON RP.IdPermiso = P.IdPermiso
+ORDER BY R.IdRol, P.Modulo;
+GO
