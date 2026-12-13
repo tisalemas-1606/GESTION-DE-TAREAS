@@ -1,0 +1,96 @@
+﻿using System;
+using System.Data;
+using System.IO;
+using MySql.Data.MySqlClient;
+
+namespace ColmenaresLaPerla
+{
+    internal class ClienteRepositorio
+    {
+        internal static MySqlConnection CrearConexion()
+        {
+            string ruta = Path.Combine(
+                AppContext.BaseDirectory, "conexion.local.txt");
+
+            var config = new MySqlConnectionStringBuilder
+            {
+                Server = "localhost",
+                Port = 3306,
+                Database = "db_colmenares_la_perla",
+                UserID = "root",
+                Password = File.ReadAllText(ruta).TrimEnd('\r', '\n')
+            };
+
+            return new MySqlConnection(config.ConnectionString);
+        }
+
+        public DataTable Listar()
+        {
+            const string sql = @"
+                SELECT id_cliente AS Id,
+                       identificacion AS `Identificación`,
+                       nombre_razon_social AS `Nombre del cliente`,
+                       tipo_cliente AS `Tipo de cliente`,
+                       telefono AS `Teléfono`,
+                       direccion AS `Dirección`
+                FROM clientes
+                ORDER BY nombre_razon_social";
+
+            using var conexion = CrearConexion();
+            using var adaptador = new MySqlDataAdapter(sql, conexion);
+
+            var tabla = new DataTable();
+            adaptador.Fill(tabla);
+            return tabla;
+        }
+
+        public int Guardar(string identificacion, string nombre,
+     string tipo, string telefono, string direccion, int? idCliente = null)
+        {
+            const string insertar = @"
+                INSERT INTO clientes
+                    (identificacion, nombre_razon_social, tipo_cliente, telefono, direccion)
+                VALUES (@identificacion, @nombre, @tipo, @telefono, @direccion)";
+
+            const string actualizar = @"
+                UPDATE clientes
+                SET identificacion = @identificacion,
+                    nombre_razon_social = @nombre,
+                    tipo_cliente = @tipo,
+                    telefono = @telefono,
+                    direccion = @direccion
+                WHERE id_cliente = @id";
+
+            using var conexion = CrearConexion();
+            using var comando = new MySqlCommand(
+                idCliente.HasValue ? actualizar : insertar, conexion);
+
+            comando.Parameters.AddWithValue("@identificacion", identificacion);
+            comando.Parameters.AddWithValue("@nombre", nombre);
+            comando.Parameters.AddWithValue("@tipo", tipo);
+            comando.Parameters.AddWithValue("@telefono",
+                telefono.Length == 0 ? (object)DBNull.Value : telefono);
+            comando.Parameters.AddWithValue("@direccion",
+                direccion.Length == 0 ? (object)DBNull.Value : direccion);
+
+            if (idCliente.HasValue)
+            {
+                comando.Parameters.AddWithValue("@id", idCliente.Value);
+            }
+
+            conexion.Open();
+            return comando.ExecuteNonQuery();
+        }
+
+        public int Eliminar(int idCliente)
+        {
+            using var conexion = CrearConexion();
+            using var comando = new MySqlCommand(
+                "DELETE FROM clientes WHERE id_cliente = @id", conexion);
+
+            comando.Parameters.AddWithValue("@id", idCliente);
+            conexion.Open();
+            return comando.ExecuteNonQuery();
+        }
+    }
+}
